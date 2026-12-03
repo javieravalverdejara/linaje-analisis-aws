@@ -8,7 +8,7 @@
 
 ## Resumen
 
-En el flujo de agendamiento de Linaje Tattoo App, la pantalla **Elegir fecha** concentra el mayor abandono: **44,2%** de las sesiones que llegan a ella (126 de 285). Solo 159 de 500 sesiones (32%) alcanzan *Confirmar cita*, y 151 la completan (30,2%), porque 8 abandonan en esa última pantalla. Se recomienda rediseñar el selector de fecha y mostrar la disponibilidad del tatuador desde su perfil, y validar el cambio con un test de usabilidad con 5 personas antes de medir de nuevo el abandono.
+En el flujo de agendamiento de Linaje Tattoo App, la pantalla **Elegir fecha** concentra el mayor abandono: **44,2%** de las sesiones que llegan a ella (126 de 285). Solo 159 de 500 sesiones (32%) alcanzan *Confirmar cita*, y 151 (30,2%) llegan hasta el final del flujo sin abandonar, porque 8 abandonan en esa última pantalla. Se recomienda rediseñar el selector de fecha y mostrar la disponibilidad del tatuador desde su perfil, y validar el cambio con un test de usabilidad con 5 personas antes de medir de nuevo el abandono.
 
 ## Objetivo
 
@@ -25,6 +25,8 @@ Practicar el uso de SQL y servicios de AWS para responder una pregunta de diseñ
 
 ![Diagrama de arquitectura](diagrama-arquitectura.png)
 
+**Cómo leer los datos:** cada fila del CSV es *una visita de una sesión a una pantalla*, no una sesión completa. Como la sesión termina cuando la persona abandona, las 500 sesiones generan 1.800 filas. Por eso "visitas" cuenta filas y no personas distintas, y las tablas de abajo se leen como embudo.
+
 ## Resultados
 
 ### Abandono por pantalla
@@ -39,7 +41,7 @@ Practicar el uso de SQL y servicios de AWS para responder una pregunta de diseñ
 
 ![Abandono por pantalla](capturas/captura01_abandono_por_pantalla.png)
 
-*Elegir fecha* es la pantalla con más abandono, tanto en porcentaje como en cantidad de personas. De las 285 sesiones que llegaron a ella, 126 abandonaron y 159 continuaron hasta *Confirmar cita* (32% de las 500 sesiones iniciales). De esas 159, 8 abandonaron en la última pantalla, por lo que **151 sesiones (30,2%) completaron la reserva**.
+*Elegir fecha* es la pantalla con más abandono, tanto en porcentaje como en cantidad de personas. De las 285 sesiones que llegaron a ella, 126 abandonaron y 159 continuaron hasta *Confirmar cita* (32% de las 500 sesiones iniciales). De esas 159, 8 abandonaron en la última pantalla, por lo que **151 sesiones (30,2%) terminaron el flujo sin abandonar**. Como los datos no incluyen un evento explícito de reserva, no se habla de "reservas completadas".
 
 ### Tiempo promedio por pantalla
 
@@ -57,14 +59,16 @@ Los promedios son casi iguales entre pantallas. Como la duración se generó al 
 
 ### Abandono por dispositivo
 
-| Dispositivo | % abandono |
-|---|---|
-| Android | 20,1 |
-| iOS | 18,7 |
+La primera consulta (`COUNT(*)` sobre filas) mide qué proporción de **visitas a pantalla** terminan en abandono. Para medir abandono **por sesión** se consolida primero cada sesión y luego se agrupa por dispositivo (ver `consultas.sql`).
+
+| Dispositivo | Sesiones | Sesiones que abandonan | % abandono por sesión | % de visitas que terminan en abandono |
+|---|---|---|---|---|
+| Android | 251 | 179 | 71,3 | 20,1 |
+| iOS | 249 | 170 | 68,3 | 18,7 |
 
 ![Abandono por dispositivo](capturas/captura03_abandono_por_dispositivo.png)
 
-La diferencia es de 1,4 puntos porcentuales. No hay evidencia de un problema específico de un sistema operativo, por lo que no se priorizaría un rediseño distinto para Android o iOS.
+*La captura corresponde a la consulta por visitas (última columna).* En ambas definiciones la diferencia entre Android e iOS es pequeña (3,0 y 1,4 puntos). El dispositivo se asignó al azar en el script, así que no hay evidencia de un problema específico de un sistema operativo y no se priorizaría un rediseño distinto para cada uno. Nota: el abandono por sesión (~70%) incluye a quienes salen en cualquier paso; no es lo mismo que el 44,2% de *Elegir fecha*, que se mide sobre quienes llegan a esa pantalla.
 
 ## Hallazgo, hipótesis y propuesta
 
@@ -83,11 +87,12 @@ La diferencia es de 1,4 puntos porcentuales. No hay evidencia de un problema esp
 
 - Los datos son simulados. En el script programé una probabilidad de abandono de 40% en *Elegir fecha*, y el 44,2% observado es variación aleatoria alrededor de ese valor.
 - La hipótesis no se puede confirmar con estos datos. Con datos reales habría que cruzarla con entrevistas o un test de usabilidad.
+- Llegar a *Confirmar cita* no equivale a reservar: no hay un evento explícito de reserva. Se usa como aproximación (151 sesiones, 30,2%, llegan a esa pantalla y no abandonan).
 - El modelo no incluye variables como el tatuador elegido, la hora de la visita o el origen del usuario.
 
 ## Servicios y costos
 
-Se usaron S3 y Athena. Con un archivo de 60 KB, Athena cobra por datos escaneados (59,34 KB por consulta), por lo que el costo es prácticamente cero. Al terminar el proyecto se eliminan la tabla, la base de datos y el bucket para no dejar recursos activos.
+Se usaron S3 y Athena. Con un archivo de 60 KB, Athena cobra por datos escaneados (59,34 KB por consulta), por lo que el costo es prácticamente cero. Al terminar se eliminaron la tabla y la base de datos (`DROP`, que borra solo los metadatos de Athena) y, por separado, los archivos y el bucket de S3, para no dejar recursos activos.
 
 ## Conclusión
 
